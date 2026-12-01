@@ -948,6 +948,16 @@ const createCollection = async (req, res, next) => {
       attachments,
     } = req.body
 
+    console.log('Creating collection with payload:', {
+      customer_id,
+      document_reference,
+      mode_of_payment,
+      collection_date,
+      has_items: !!collection_items?.length,
+      has_journal: !!journal_entries?.length,
+      has_attachments: !!attachments?.length,
+    })
+
 
     if (!customer_id || !mode_of_payment || !collection_date || !created_by) {
       return res.status(400).json({
@@ -1073,7 +1083,10 @@ const createCollection = async (req, res, next) => {
 
       const collectionId = newCollectionId
 
+      console.log('Collection ID created:', collectionId)
+
       if (collection_items && collection_items.length > 0) {
+        console.log('Processing collection items:', collection_items.length)
         for (const item of collection_items) {
           // Validate that sales_id is provided for collection items
           if (!item.sales_id) {
@@ -1110,9 +1123,11 @@ const createCollection = async (req, res, next) => {
 
           await connection.execute(itemQuery, itemValues)
         }
+        console.log('Collection items processed successfully')
       }
 
       if (journal_entries && journal_entries.length > 0) {
+        console.log('Processing journal entries:', journal_entries.length)
         for (const entry of journal_entries) {
           const entryQuery = sql
             .insert(Accounting.journal_entries.tablename, {
@@ -1142,14 +1157,26 @@ const createCollection = async (req, res, next) => {
             amount,
 
             new Date().toISOString().split('T')[0],
+
+            entry.description || '', // Added missing description field
           ]
 
           await connection.execute(entryQuery, entryValues)
         }
+        console.log('Journal entries processed successfully')
       }
 
       if (attachments && attachments.length > 0) {
+        console.log('Processing attachments:', attachments.length)
         for (const attachment of attachments) {
+          // Skip attachments without file data
+          if (!attachment.file && !attachment.name) {
+            console.log('Skipping attachment without file or name')
+            continue
+          }
+
+          console.log('Processing attachment:', attachment.name, 'file length:', attachment.file?.length || 0)
+
           const attachmentQuery = sql
             .insert(Accounting.collection_attachments.tablename, {
               columns: Accounting.collection_attachments.insertColumns,
@@ -1178,6 +1205,7 @@ const createCollection = async (req, res, next) => {
 
           await connection.execute(attachmentQuery, attachmentValues)
         }
+        console.log('Attachments processed successfully')
       }
 
       await linkIdempotencyKey(
@@ -2684,6 +2712,8 @@ const updateCollection = async (req, res, next) => {
               amount,
 
               new Date().toISOString().split('T')[0],
+
+              entry.description || '', // Added missing description field
             ]
 
             await connection.execute(entryQuery, entryValues)

@@ -1971,6 +1971,8 @@ const createPurchase = async (req, res, next) => {
 
             new Date().toISOString().split('T')[0],
 
+            entry.description || '', // Added missing description field
+
           ]
 
 
@@ -4281,6 +4283,8 @@ const updatePurchase = async (req, res, next) => {
 
 
                 new Date().toISOString().split('T')[0],
+
+                entry.description || '', // Added missing description field
 
               ]
 

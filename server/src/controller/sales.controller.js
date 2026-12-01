@@ -267,6 +267,8 @@ const regenerateCollectionsJournalEntries = async (
         amount,
 
         new Date().toISOString().split('T')[0],
+
+        '', // Description field (empty for auto-generated entries)
       ]
 
       await connection.execute(insertEntryQuery, entryValues)
@@ -1120,6 +1122,8 @@ const createSales = async (req, res, next) => {
             amount,
 
             new Date().toISOString().split('T')[0],
+
+            entry.description || '', // Added missing description field
           ]
 
           await connection.execute(entryQuery, entryValues)
@@ -2352,6 +2356,8 @@ const updateSale = async (req, res, next) => {
               amount,
 
               new Date().toISOString().split('T')[0],
+
+              entry.description || '', // Added missing description field
             ]
 
             await connection.execute(entryQuery, entryValues)
