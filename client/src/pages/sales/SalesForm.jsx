@@ -289,7 +289,7 @@ export default function SalesForm({
   isPostedLocked = false,
   salesData = null,
 } = {}) {
-  const form = useSalesForm({ isViewMode, isEditMode, salesData, onBack, onSuccess })
+  const form = useSalesForm({ isViewMode, isEditMode, isPostedLocked, salesData, onBack, onSuccess })
   const isDisabled = isViewMode && !isEditMode
   const postedLock = isPostedLocked && !isViewMode
   const salesItemsScrollRef = useDragToScroll()

@@ -358,7 +358,7 @@ export default function ReceiptsForm({
     summary,
     createCustomer,
     createProduct,
-  } = useReceiptsForm({ isViewMode, isEditMode, receiptData, onBack, onSuccess })
+  } = useReceiptsForm({ isViewMode, isEditMode, isPostedLocked, receiptData, onBack, onSuccess })
 
   const fileInputRef = useRef(null)
 

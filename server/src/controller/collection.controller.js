@@ -2754,11 +2754,11 @@ const updateCollection = async (req, res, next) => {
           [Accounting.collection_attachments.prefix_],
         )
 
-        const existingAttachmentIds = existingAttachments.map((att) => att.id)
+        const existingAttachmentIds = existingAttachments.map((att) => String(att.id))
 
         const payloadAttachmentIds = attachments
           .filter((att) => att.id)
-          .map((att) => att.id)
+          .map((att) => String(att.id))
 
         const attachmentsToDelete = existingAttachmentIds.filter(
           (id) => !payloadAttachmentIds.includes(id),
@@ -2789,7 +2789,7 @@ const updateCollection = async (req, res, next) => {
         for (const attachment of attachments) {
           // Check if this attachment ID exists in the database
 
-          const isExistingAttachment = existingAttachmentIds.includes(attachment.id)
+          const isExistingAttachment = existingAttachmentIds.includes(String(attachment.id))
 
           if (attachment.id && isExistingAttachment) {
             const updateAttachmentQuery = sql

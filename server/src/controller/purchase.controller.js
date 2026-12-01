@@ -4370,7 +4370,7 @@ const updatePurchase = async (req, res, next) => {
 
 
 
-        const existingAttachmentIds = existingAttachments.map((att) => att.id)
+        const existingAttachmentIds = existingAttachments.map((att) => String(att.id))
 
 
 
@@ -4378,7 +4378,7 @@ const updatePurchase = async (req, res, next) => {
 
           .filter((att) => att.id)
 
-          .map((att) => att.id)
+          .map((att) => String(att.id))
 
 
 

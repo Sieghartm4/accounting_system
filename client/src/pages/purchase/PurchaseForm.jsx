@@ -1997,9 +1997,14 @@ export default function PurchaseForm({
         date_due: dateDue,
         remarks: remarks,
         total_amount_due: summary.totalAmountDue,
-        purchase_items: preparedPurchaseItems,
-        journal_entries: preparedJournalEntries,
         attachments: preparedAttachments,
+      }
+
+      // Only send items and journal entries if NOT editing an approved document
+      // For approved documents, only safe fields (document_reference, remarks, attachments) can be changed
+      if (!postedLock) {
+        purchaseDataPayload.purchase_items = preparedPurchaseItems
+        purchaseDataPayload.journal_entries = preparedJournalEntries
       }
 
       // Add ID and updated_by for edit mode

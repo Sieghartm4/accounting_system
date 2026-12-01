@@ -207,10 +207,12 @@ export function findDefaultWhtOption(whtOptions) {
 export function useReceiptsForm({
   isViewMode,
   isEditMode,
+  isPostedLocked = false,
   receiptData,
   onBack,
   onSuccess,
 }) {
+  const postedLock = isPostedLocked && !isViewMode
   const [isSubmitting, setIsSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const idempotencyKeyRef = useRef(
@@ -1242,9 +1244,14 @@ export function useReceiptsForm({
         check_number: checkNumber || '',
         remarks,
         total_amount_due: summary.totalAmountDue,
-        receipt_items: preparedReceiptItems,
-        journal_entries: preparedJournalEntries,
         attachments: preparedAttachments,
+      }
+
+      // Only send items and journal entries if NOT editing an approved document
+      // For approved documents, only safe fields (document_reference, remarks, attachments) can be changed
+      if (!postedLock) {
+        requestData.receipt_items = preparedReceiptItems
+        requestData.journal_entries = preparedJournalEntries
       }
 
       if (isEditMode && receiptId) {

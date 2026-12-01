@@ -319,11 +319,21 @@ function computeHeaderDiff(cfg, payload, currentRow) {
   const unsafeChanged = []
   for (const h of cfg.headerColumns) {
     if (!(h.payloadKey in payload)) continue
+
+    // Skip non-safe fields - they are immutable for approved documents
+    // and we don't want to flag them as changed when the client sends them
+    if (!cfg.safePayloadKeys.includes(h.payloadKey)) continue
+
     const current = currentRow ? normCell(currentRow[h.modelKey], h.numeric) : ''
     const incoming = normCell(payload[h.payloadKey], h.numeric)
-    if (current !== incoming) {
-      if (cfg.safePayloadKeys.includes(h.payloadKey)) changedSafe.push(h.payloadKey)
-      else unsafeChanged.push(h.payloadKey)
+
+    // Use moneyEqual for numeric fields to handle floating-point precision
+    const valuesEqual = h.numeric
+      ? Math.abs(current - incoming) < 0.01
+      : current === incoming
+
+    if (!valuesEqual) {
+      changedSafe.push(h.payloadKey)
     }
   }
   return { changedSafe: [...new Set(changedSafe)], unsafeChanged: [...new Set(unsafeChanged)] }
@@ -480,7 +490,7 @@ async function syncAttachments(connection, cfg, dbId, attachments, actor) {
     `SELECT ${att.id} AS id FROM ${attTable} WHERE ${parentCol} = ?`,
     [String(dbId)],
   )
-  const existingIds = existingRows.map((r) => r.id)
+  const existingIds = existingRows.map((r) => String(r.id))
   const payloadIds = payloadList
     .filter((a) => a.id !== null && a.id !== undefined)
     .map((a) => String(a.id))
@@ -492,12 +502,17 @@ async function syncAttachments(connection, cfg, dbId, attachments, actor) {
   }
 
   for (const a of payloadList) {
-    const updater = actor || a.uploadedBy || null
+    // Handle both 'uploadedBy' and 'uploaded_by' field names from different clients
+    const updater = actor || a.uploadedBy || a.uploaded_by || null
     const fileVal = a.file ?? null
-    const nameVal = a.fileName ?? null
+    // Handle both 'fileName' and 'name' field names from different clients
+    const nameVal = a.fileName ?? a.name ?? null
     const remarksVal = a.remarks ?? null
-    const dateVal = a.date ?? null
-    if (a.id !== null && a.id !== undefined && payloadIds.includes(String(a.id))) {
+    // Handle both 'date' and 'uploaded_date' field names from different clients
+    const dateVal = a.date ?? a.uploaded_date ?? a.uploadedDate ?? new Date().toISOString().split('T')[0]
+    // Check if the attachment ID exists in the database (existingIds), not in the payload
+    // If it exists in the database, it's an update. Otherwise, it's an insert.
+    if (a.id !== null && a.id !== undefined && existingIds.includes(String(a.id))) {
       await connection.execute(
         `UPDATE ${attTable} SET ${att.file} = ?, ${att.name} = ?, ${att.remarks} = ?, ${att.uploaded_by} = ?, ${att.uploaded_date} = ? WHERE ${att.id} = ?`,
         [fileVal, nameVal, remarksVal, updater, dateVal, a.id],

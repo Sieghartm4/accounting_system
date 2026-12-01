@@ -2093,8 +2093,55 @@ const updateReceipt = async (req, res, next) => {
       }
 
       if (attachments && attachments.length > 0) {
+        const existingAttachmentsQuery = sql
+          .select([Accounting.receipt_attachments.selectOptionColumns.id])
+
+          .from(Accounting.receipt_attachments.tablename)
+
+          .where(Accounting.receipt_attachments.selectOptionColumns.receipt_id)
+
+          .build()
+
+        const existingAttachments = await Query(
+          existingAttachmentsQuery,
+          [receiptId],
+          [Accounting.receipt_attachments.prefix_],
+        )
+
+        const existingAttachmentIds = existingAttachments.map((att) => String(att.id))
+
+        const payloadAttachmentIds = attachments
+          .filter((att) => att.id)
+          .map((att) => String(att.id))
+
+        const attachmentsToDelete = existingAttachmentIds.filter(
+          (id) => !payloadAttachmentIds.includes(id),
+        )
+
+        if (attachmentsToDelete.length > 0) {
+          const deleteAttachmentsQuery = sql
+            .delete()
+
+            .from(Accounting.receipt_attachments.tablename)
+
+            .where(Accounting.receipt_attachments.selectOptionColumns.id)
+
+            .andWhere(Accounting.receipt_attachments.selectOptionColumns.receipt_id)
+
+            .build()
+
+          for (const attachmentId of attachmentsToDelete) {
+            await connection.execute(deleteAttachmentsQuery, [
+              attachmentId,
+              receiptId,
+            ])
+          }
+        }
+
         for (const attachment of attachments) {
-          if (attachment.id) {
+          const isExistingAttachment = existingAttachmentIds.includes(String(attachment.id))
+
+          if (attachment.id && isExistingAttachment) {
             const updateAttachmentQuery = sql
               .update(Accounting.receipt_attachments.tablename)
 
@@ -2157,6 +2204,18 @@ const updateReceipt = async (req, res, next) => {
             await connection.execute(attachmentQuery, attachmentValues)
           }
         }
+      } else {
+        // Delete all attachments if none are provided
+        const deleteAllAttachmentsQuery = sql
+          .delete()
+
+          .from(Accounting.receipt_attachments.tablename)
+
+          .where(Accounting.receipt_attachments.selectOptionColumns.receipt_id)
+
+          .build()
+
+        await connection.execute(deleteAllAttachmentsQuery, [receiptId])
       }
 
       // Track changes for audit trail using data fetched earlier

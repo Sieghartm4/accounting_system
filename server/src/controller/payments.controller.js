@@ -2650,7 +2650,8 @@ const updatePayment = async (req, res, next) => {
         await connection.execute(deleteAllEntriesQuery, ['payments', payment_id])
       }
 
-      if (attachments && attachments.length > 0) {
+      // Always process attachments if the field exists (even if empty array)
+      if (attachments !== undefined) {
         const existingAttachmentsQuery = sql
           .select([Accounting.payment_attachments.selectOptionColumns.id])
 
@@ -2667,122 +2668,150 @@ const updatePayment = async (req, res, next) => {
         )
 
         const existingAttachmentIds = existingAttachments.map(
-          (attachment) => attachment.id,
+          (attachment) => String(attachment.id),
         )
 
-        // Filter out attachments with valid numeric IDs (existing attachments from database)
-
-        // String IDs starting with 'new_' indicate client-side generated IDs for new attachments
-
-        const existingAttachmentsInPayload = attachments.filter(
-          (attachment) =>
-            attachment.id &&
-            typeof attachment.id === 'number' &&
-            !isNaN(attachment.id),
-        )
-
-        const payloadAttachmentIds = existingAttachmentsInPayload.map(
-          (attachment) => attachment.id,
-        )
-
-        const attachmentsToDelete = existingAttachmentIds.filter(
-          (id) => !payloadAttachmentIds.includes(id),
-        )
-
-        // Delete removed attachments
-
-        for (const attachmentId of attachmentsToDelete) {
-          const deleteQuery = sql
-            .delete(Accounting.payment_attachments.tablename)
-
-            .where(Accounting.payment_attachments.selectOptionColumns.id)
-
-            .build()
-
-          await connection.execute(deleteQuery, [attachmentId])
-        }
-
-        // Update or insert attachments
-
-        for (const attachment of attachments) {
-          // Check if ID is a valid numeric ID (existing attachment from database)
-
-          // String IDs starting with 'new_' indicate client-side generated IDs for new attachments
-
-          const isExistingAttachment =
-            attachment.id &&
-            typeof attachment.id === 'number' &&
-            !isNaN(attachment.id)
-
-          if (isExistingAttachment) {
-            // Update existing attachment - include file if provided
-
-            const updateFields = [
-              Accounting.payment_attachments.selectOptionColumns.name,
-
-              Accounting.payment_attachments.selectOptionColumns.remarks,
-            ]
-
-            const updateValues = [
-              attachment.name || null,
-
-              attachment.remarks || '',
-            ]
-
-            // Only update file if a new file is provided
-
-            if (
-              attachment.file &&
-              typeof attachment.file === 'string' &&
-              attachment.file.startsWith('data:')
-            ) {
-              updateFields.push(
-                Accounting.payment_attachments.selectOptionColumns.file,
-              )
-
-              updateValues.push(attachment.file)
-            }
-
-            const updateAttachmentQuery = sql
-              .update(Accounting.payment_attachments.tablename)
-
-              .set(updateFields)
+        // Handle explicit attachments_to_delete from frontend
+        if (req.body.attachments_to_delete && Array.isArray(req.body.attachments_to_delete)) {
+          for (const attachmentId of req.body.attachments_to_delete) {
+            const deleteQuery = sql
+              .delete(Accounting.payment_attachments.tablename)
 
               .where(Accounting.payment_attachments.selectOptionColumns.id)
 
               .build()
 
-            updateValues.push(attachment.id)
+            await connection.execute(deleteQuery, [attachmentId])
+          }
+        }
 
-            await connection.execute(updateAttachmentQuery, updateValues)
-          } else {
-            // Insert new attachment (string IDs or null/undefined IDs indicate new attachments)
+        // If attachments array is empty, delete all existing attachments
+        if (attachments.length === 0 && existingAttachmentIds.length > 0) {
+          for (const attachmentId of existingAttachmentIds) {
+            const deleteQuery = sql
+              .delete(Accounting.payment_attachments.tablename)
 
-            const insertAttachmentQuery = sql
-              .insert(Accounting.payment_attachments.tablename, {
-                columns: Accounting.payment_attachments.insertColumns,
+              .where(Accounting.payment_attachments.selectOptionColumns.id)
 
-                prefix: Accounting.payment_attachments.prefix,
-
-                isTransaction: true,
-              })
               .build()
 
-            const insertAttachmentValues = [
-              payment_id,
+            await connection.execute(deleteQuery, [attachmentId])
+          }
+        } else {
+          // Filter out attachments with valid numeric IDs (existing attachments from database)
 
-              attachment.file || null,
+          // String IDs starting with 'new_' indicate client-side generated IDs for new attachments
 
-              attachment.name || null,
+          const existingAttachmentsInPayload = attachments.filter(
+            (attachment) =>
+              attachment.id &&
+              typeof attachment.id === 'number' &&
+              !isNaN(attachment.id),
+          )
 
-              attachment.remarks || '',
+          const payloadAttachmentIds = existingAttachmentsInPayload.map(
+            (attachment) => String(attachment.id),
+          )
 
-              attachment.uploadedBy || null,
+          const attachmentsToDelete = existingAttachmentIds.filter(
+            (id) => !payloadAttachmentIds.includes(id),
+          )
 
-              attachment.uploaded_date || new Date().toISOString().split('T')[0],
-            ]
+          // Delete removed attachments
 
-            await connection.execute(insertAttachmentQuery, insertAttachmentValues)
+          for (const attachmentId of attachmentsToDelete) {
+            const deleteQuery = sql
+              .delete(Accounting.payment_attachments.tablename)
+
+              .where(Accounting.payment_attachments.selectOptionColumns.id)
+
+              .build()
+
+            await connection.execute(deleteQuery, [attachmentId])
+          }
+
+          // Update or insert attachments
+
+          for (const attachment of attachments) {
+            // Check if ID is a valid numeric ID (existing attachment from database)
+
+            // String IDs starting with 'new_' indicate client-side generated IDs for new attachments
+
+            const isExistingAttachment =
+              attachment.id &&
+              typeof attachment.id === 'number' &&
+              !isNaN(attachment.id)
+
+            if (isExistingAttachment) {
+              // Update existing attachment - include file if provided
+
+              const updateFields = [
+                Accounting.payment_attachments.selectOptionColumns.name,
+
+                Accounting.payment_attachments.selectOptionColumns.remarks,
+              ]
+
+              const updateValues = [
+                attachment.name || null,
+
+                attachment.remarks || '',
+              ]
+
+              // Only update file if a new file is provided
+
+              if (
+                attachment.file &&
+                typeof attachment.file === 'string' &&
+                attachment.file.startsWith('data:')
+              ) {
+                updateFields.push(
+                  Accounting.payment_attachments.selectOptionColumns.file,
+                )
+
+                updateValues.push(attachment.file)
+              }
+
+              const updateAttachmentQuery = sql
+                .update(Accounting.payment_attachments.tablename)
+
+                .set(updateFields)
+
+                .where(Accounting.payment_attachments.selectOptionColumns.id)
+
+                .build()
+
+              updateValues.push(attachment.id)
+
+              await connection.execute(updateAttachmentQuery, updateValues)
+            } else {
+              // Insert new attachment (string IDs or null/undefined IDs indicate new attachments)
+
+              const insertAttachmentQuery = sql
+                .insert(Accounting.payment_attachments.tablename, {
+                  columns: Accounting.payment_attachments.insertColumns,
+
+                  prefix: Accounting.payment_attachments.prefix,
+
+                  isTransaction: true,
+                })
+                .build()
+
+              const insertAttachmentValues = [
+                payment_id,
+
+                attachment.file || null,
+
+                attachment.name || null,
+
+                attachment.remarks || '',
+
+                attachment.uploadedBy || null,
+
+                attachment.uploaded_date || new Date().toISOString().split('T')[0],
+              ]
+
+              await connection.execute(insertAttachmentQuery, insertAttachmentValues)
+            }
           }
         }
       }

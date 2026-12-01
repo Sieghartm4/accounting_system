@@ -215,10 +215,12 @@ export function fileToBase64(file) {
 export function useDisbursementForm({
   isViewMode,
   isEditMode,
+  isPostedLocked = false,
   disbursementData,
   onBack,
   onSuccess,
 }) {
+  const postedLock = isPostedLocked && !isViewMode
   const [isSubmitting, setIsSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const idempotencyKeyRef = useRef(
@@ -1337,9 +1339,14 @@ export function useDisbursementForm({
         check_number: checkNumber || '',
         remarks,
         total_amount_due: summary.totalAmountDue,
-        disbursement_items: preparedDisbursementItems,
-        journal_entries: preparedJournalEntries,
         attachments: preparedAttachments,
+      }
+
+      // Only send items and journal entries if NOT editing an approved document
+      // For approved documents, only safe fields (document_reference, remarks, attachments) can be changed
+      if (!postedLock) {
+        requestData.disbursement_items = preparedDisbursementItems
+        requestData.journal_entries = preparedJournalEntries
       }
 
       if (isEditMode && disbursementId) {

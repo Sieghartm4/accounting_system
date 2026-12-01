@@ -362,6 +362,7 @@ export default function CashDisbursementForm({
   } = useDisbursementForm({
     isViewMode,
     isEditMode,
+    isPostedLocked,
     disbursementData,
     onBack,
     onSuccess,

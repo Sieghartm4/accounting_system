@@ -790,10 +790,12 @@ export function useDragToScroll() {
 export default function useSalesForm({
   isViewMode,
   isEditMode,
+  isPostedLocked = false,
   salesData,
   onBack,
   onSuccess,
 } = {}) {
+  const postedLock = isPostedLocked && !isViewMode
   const [isSubmitting, setIsSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const idempotencyKeyRef = useRef(
@@ -1583,9 +1585,14 @@ export default function useSalesForm({
         date_due: dateDue,
         remarks,
         total_amount_due: summary.totalAmountDue,
-        sales_items: preparedSalesItems,
-        journal_entries: preparedJournalEntries,
         attachments: preparedAttachments,
+      }
+
+      // Only send items and journal entries if NOT editing an approved document
+      // For approved documents, only safe fields (document_reference, remarks, attachments) can be changed
+      if (!postedLock) {
+        requestData.sales_items = preparedSalesItems
+        requestData.journal_entries = preparedJournalEntries
       }
 
       if (isEditMode && salesId) {

@@ -2439,12 +2439,15 @@ export default function CollectionsForm({
 
         total_amount_due: summary.totalCashCollected,
 
-        collection_items: preparedItems,
-
-        journal_entries: preparedJournalEntries,
-
         attachments: preparedAttachments,
 
+      }
+
+      // Only send items and journal entries if NOT editing an approved document
+      // For approved documents, only safe fields (document_reference, remarks, attachments) can be changed
+      if (!postedLock) {
+        requestPayload.collection_items = preparedItems
+        requestPayload.journal_entries = preparedJournalEntries
       }
 
 

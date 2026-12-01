@@ -1189,7 +1189,6 @@ export default function PaymentsForm({
     })
   }
   const removeAttachment = (id) => {
-
     setAttachments((prev) => {
       const updated = prev.filter((a) => a.id !== id)
       return updated
@@ -1556,9 +1555,14 @@ export default function PaymentsForm({
         payment_date: paymentDate || new Date().toISOString().split('T')[0],
         remarks,
         total_amount_due: summary.totalCashCollected,
-        payment_items: preparedItems,
-        journal_entries: preparedJournalEntries,
         attachments: preparedAttachments,
+      }
+
+      // Only send items and journal entries if NOT editing an approved document
+      // For approved documents, only safe fields (document_reference, remarks, attachments) can be changed
+      if (!postedLock) {
+        requestPayload.payment_items = preparedItems
+        requestPayload.journal_entries = preparedJournalEntries
       }
 
       // Add ID and updated_by for edit mode

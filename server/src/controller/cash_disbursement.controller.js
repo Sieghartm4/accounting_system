@@ -1664,11 +1664,11 @@ const updateCashDisbursement = async (req, res, next) => {
           [Accounting.cash_disbursement_attachments.prefix_],
         )
 
-        const existingAttachmentIds = existingAttachments.map((att) => att.id)
+        const existingAttachmentIds = existingAttachments.map((att) => String(att.id))
 
         const payloadAttachmentIds = attachments
           .filter((att) => att.id)
-          .map((att) => att.id)
+          .map((att) => String(att.id))
 
         const attachmentsToDelete = existingAttachmentIds.filter(
           (id) => !payloadAttachmentIds.includes(id),
@@ -1698,7 +1698,7 @@ const updateCashDisbursement = async (req, res, next) => {
         }
 
         for (const attachment of attachments) {
-          const isExistingAttachment = existingAttachmentIds.includes(attachment.id)
+          const isExistingAttachment = existingAttachmentIds.includes(String(attachment.id))
 
           if (attachment.id && isExistingAttachment) {
             const updateAttachmentQuery = sql
@@ -1779,6 +1779,8 @@ const updateCashDisbursement = async (req, res, next) => {
           )
 
           .build()
+
+        await connection.execute(deleteAllAttachmentsQuery, [disbursementId])
       }
 
       // Track changes for audit trail using data fetched earlier
